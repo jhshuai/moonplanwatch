@@ -210,6 +210,18 @@ fn analyze_nested_loop(
   }
   let outer_rows = outer_input.rows
   let inner_rows = inner_input.rows
+  let correspondence = match
+    (observed_row_bounds(outer_rows), outer_rows.loops, inner_rows.loops) {
+    (Some((lower, upper)), Some(outer_count), Some(inner_count)) =>
+      if inner_count < lower * outer_count {
+        "fewer_than_outer_rows"
+      } else if inner_count > upper * outer_count {
+        "more_than_outer_rows"
+      } else {
+        "compatible_with_one_per_outer_row"
+      }
+    _ => "unavailable"
+  }
   let invocations = match (inner_rows.loops, join.loops) {
     (Some(child), Some(parent)) if parent > 0.0 => Some(child / parent)
     _ => None
@@ -254,6 +266,7 @@ fn analyze_nested_loop(
       "outer_loops": number_or_null(outer_rows.loops),
       "join_loops": number_or_null(join.loops),
       "inner_loops": number_or_null(inner_rows.loops),
+      "inner_vs_observed_outer_rows": Json::string(correspondence),
       "inner_invocations_per_join_loop": number_or_null(invocations),
       "invocations_vs_outer_row_estimate": number_or_null(relative_to_estimate),
       "approx_inner_output_rows": number_or_null(inner_output),

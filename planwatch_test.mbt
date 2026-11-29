@@ -375,6 +375,41 @@ test "cardinality rejects literals whose invalid values round to valid Doubles" 
 }
 
 ///|
+test "nested loop correspondence accounts for repeated outer executions" {
+  let capture = plan(
+    "{\"Node Type\":\"Nested Loop\",\"Plan Rows\":1,\"Actual Rows\":1.00,\"Actual Loops\":2,\"Plans\":[{\"Node Type\":\"Result\",\"Parent Relationship\":\"Outer\",\"Plan Rows\":1,\"Actual Rows\":1.50,\"Actual Loops\":2},{\"Node Type\":\"Result\",\"Parent Relationship\":\"Inner\",\"Plan Rows\":1,\"Actual Rows\":1.00,\"Actual Loops\":3}]}",
+  )
+  assert_true(
+    @moonplanwatch.analyze_cardinality(capture)
+    is {
+      "nested_loops": [
+        {
+          "inner_vs_observed_outer_rows": String(
+            "compatible_with_one_per_outer_row"
+          ),
+          "inner_invocations_per_join_loop": Number(1.5, ..),
+          ..
+        },
+      ],
+      ..
+    },
+  )
+  let fewer = @moonplanwatch.read_plan(
+    capture.source().replace(old="\"Actual Loops\":3", new="\"Actual Loops\":2"),
+    capture.context(),
+  )
+  assert_true(
+    @moonplanwatch.analyze_cardinality(fewer)
+    is {
+      "nested_loops": [
+        { "inner_vs_observed_outer_rows": String("fewer_than_outer_rows"), .. },
+      ],
+      ..
+    },
+  )
+}
+
+///|
 test "rounded zero can hide output across many inner executions" {
   let capture = plan(
     "{\"Node Type\":\"Nested Loop\",\"Plan Rows\":1,\"Actual Rows\":4.00,\"Actual Loops\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Parent Relationship\":\"Outer\",\"Plan Rows\":1000,\"Actual Rows\":1000.00,\"Actual Loops\":1},{\"Node Type\":\"Result\",\"Parent Relationship\":\"Inner\",\"Plan Rows\":1,\"Actual Rows\":0.00,\"Actual Loops\":1000}]}",

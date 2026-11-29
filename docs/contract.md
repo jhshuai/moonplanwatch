@@ -27,6 +27,12 @@ output volume based on displayed averages. See the
 [live example](../examples/cardinality/README.md) for the meaning of the
 reported ratio and rounding bounds.
 
+The join report also compares total inner invocations with the interval
+for emitted outer rows across all outer executions. Compatibility with one
+invocation per emitted outer row describes the counts observed in this capture.
+For instance, an outer average of 1.50 over two loops is consistent with three
+inner invocations. The comparison uses observed rows independently of the estimate.
+
 ## Evidence
 
 `read_plan(raw, context)` requires one JSON array containing exactly one object
