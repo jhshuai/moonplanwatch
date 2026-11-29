@@ -9,7 +9,9 @@ and its descendants contain no confirmed discrepancy. Use the marker as a
 starting point for investigation. It records neither a causal link nor a cost.
 
 The report compares `Plan Rows` with the displayed `Actual Rows` per execution.
-Counts must be nonnegative and within the analysis range of 2^48. The report
+Counts must be nonnegative and within the analysis range of 2^48. Analysis
+accepts decimal integer literals and, for Actual Rows, two fractional digits.
+It validates the token before using its numeric representation. The report
 accounts for rounded averages when loops exceed one. Where a ratio would divide
 by zero, the factor is null and the status still records the direction.
 Unexecuted nodes, bitmap index counters and descendants of known early-stop

@@ -349,6 +349,32 @@ test "semi join preserves outer evidence and marks inner short circuit" {
 }
 
 ///|
+test "cardinality rejects literals whose invalid values round to valid Doubles" {
+  for
+    (actual, loops) in [
+      ("-1e-320", "1"),
+      ("10.00", "1.0000000000000000001"),
+      ("1e1", "1"),
+    ] {
+    let sample = plan(
+      "{\"Node Type\":\"Result\",\"Plan Rows\":10,\"Actual Rows\":" +
+      actual +
+      ",\"Actual Loops\":" +
+      loops +
+      "}",
+    )
+    assert_true(
+      @moonplanwatch.analyze_cardinality(sample)
+      is {
+        "exit_code": Number(3, ..),
+        "nodes": [{ "status": String("missing_or_invalid_metrics"), .. }],
+        ..
+      },
+    )
+  }
+}
+
+///|
 test "rounded zero can hide output across many inner executions" {
   let capture = plan(
     "{\"Node Type\":\"Nested Loop\",\"Plan Rows\":1,\"Actual Rows\":4.00,\"Actual Loops\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Parent Relationship\":\"Outer\",\"Plan Rows\":1000,\"Actual Rows\":1000.00,\"Actual Loops\":1},{\"Node Type\":\"Result\",\"Parent Relationship\":\"Inner\",\"Plan Rows\":1,\"Actual Rows\":0.00,\"Actual Loops\":1000}]}",

@@ -14,10 +14,21 @@ priv struct JoinInput {
 
 ///|
 fn bounded_rows(value : Json?, integral~ : Bool) -> Double? {
-  match value {
-    Some(Number(n, ..)) if n >= 0.0 &&
-      n <= 281474976710656.0 &&
-      (!integral || n.to_int64().to_double() == n) => Some(n)
+  guard value is Some(Number(n, repr~)) && n >= 0.0 && n <= 281474976710656.0 else {
+    return None
+  }
+  // Validate the literal before relying on the parsed Double. A tiny negative
+  // value or fractional loop count can otherwise round to an accepted integer.
+  guard repr is Some(raw) else { return None }
+  let parts = raw.split(".").collect()
+  match parts {
+    [whole] if !whole.is_empty() && whole.iter().all(c => c is ('0'..<='9')) =>
+      Some(n)
+    [whole, fraction] if !integral &&
+      !whole.is_empty() &&
+      whole.iter().all(c => c is ('0'..<='9')) &&
+      fraction.length() == 2 &&
+      fraction.iter().all(c => c is ('0'..<='9')) => Some(n)
     _ => None
   }
 }
