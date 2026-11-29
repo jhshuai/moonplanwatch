@@ -331,6 +331,24 @@ test "nested-loop analysis requires unambiguous child roles" {
 }
 
 ///|
+test "semi join preserves outer evidence and marks inner short circuit" {
+  let capture = plan(
+    "{\"Node Type\":\"Nested Loop\",\"Join Type\":\"Semi\",\"Plan Rows\":2,\"Actual Rows\":4,\"Actual Loops\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Parent Relationship\":\"Outer\",\"Plan Rows\":2,\"Actual Rows\":4,\"Actual Loops\":1},{\"Node Type\":\"Result\",\"Parent Relationship\":\"Inner\",\"Plan Rows\":10,\"Actual Rows\":1,\"Actual Loops\":4}]}",
+  )
+  assert_true(
+    @moonplanwatch.analyze_cardinality(capture)
+    is {
+      "nodes": [
+        { "status": String("underestimated"), "deepest_confirmed": True, .. },
+        { "status": String("demand_limited"), .. },
+        { "deepest_confirmed": False, .. },
+      ],
+      ..
+    },
+  )
+}
+
+///|
 test "rounded zero can hide output across many inner executions" {
   let capture = plan(
     "{\"Node Type\":\"Nested Loop\",\"Plan Rows\":1,\"Actual Rows\":4.00,\"Actual Loops\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Parent Relationship\":\"Outer\",\"Plan Rows\":1000,\"Actual Rows\":1000.00,\"Actual Loops\":1},{\"Node Type\":\"Result\",\"Parent Relationship\":\"Inner\",\"Plan Rows\":1,\"Actual Rows\":0.00,\"Actual Loops\":1000}]}",

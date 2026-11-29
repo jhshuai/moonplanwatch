@@ -106,9 +106,8 @@ fn analyze_node(
   let fields = object(plan, path)
   let kind = text(fields, "Node Type", path)
   let rows = row_evidence(fields)
-  let child_limit = demand_limited ||
-    kind == "Limit" ||
-    fields.get("Join Type") is Some(String("Semi" | "Anti"))
+  let may_stop_inner = fields.get("Join Type") is Some(String("Semi" | "Anti")) ||
+    fields.get("Inner Unique") is Some(True)
   let mut descendant_error = false
   let mut incomplete = false
   let outer : Array[JoinInput] = []
@@ -116,17 +115,23 @@ fn analyze_node(
   if fields.get("Plans") is Some(Array(children)) {
     for i, child in children {
       let child_path = path + "/Plans/" + i.to_string()
+      let child_fields = object(child, child_path)
+      let role = child_fields.get("Parent Relationship")
+      // Semi/anti and inner-unique joins may stop consuming their inner
+      // input after a match. Outer rows can still be compared independently.
+      let child_limit = demand_limited ||
+        kind == "Limit" ||
+        (may_stop_inner && !(role is Some(String("Outer"))))
       let (error, partial, child_rows) = analyze_node(
         child, child_path, child_limit, findings, nested_loops,
       )
       if kind == "Nested Loop" {
-        let child_fields = object(child, child_path)
         let input = JoinInput::{
           path: child_path,
           fields: child_fields,
           rows: child_rows,
         }
-        match child_fields.get("Parent Relationship") {
+        match role {
           Some(String("Outer")) => outer.push(input)
           Some(String("Inner")) => inner.push(input)
           _ => ()

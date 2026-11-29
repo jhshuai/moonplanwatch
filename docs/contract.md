@@ -14,7 +14,9 @@ accounts for rounded averages when loops exceed one. Where a ratio would divide
 by zero, the factor is null and the status still records the direction.
 Unexecuted nodes, bitmap index counters and descendants of known early-stop
 operators receive distinct statuses. Unavailable metrics, unsupported plans
-and ambiguous join inputs return exit 3. Exit 0 indicates a report was produced
+and ambiguous join inputs return exit 3. Semi, anti and inner-unique joins
+flag the inner branch as potentially short-circuited while keeping outer evidence.
+Exit 0 indicates a report was produced
 within the supported scope, even when it contains confirmed discrepancies.
 
 Nested Loop input roles come from PostgreSQL's direct child relationships.
