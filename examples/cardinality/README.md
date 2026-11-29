@@ -11,12 +11,19 @@ Run from the repository root with a fresh output filename.
 ```text
 moon run cmd/moonplanwatch -- capture examples/cardinality/before.json examples/cardinality/context.json --output before.capture.json
 moon run cmd/moonplanwatch -- analyze before.capture.json
+moon run cmd/moonplanwatch -- capture examples/cardinality/after.json examples/cardinality/context.json --output after.capture.json
+moon run cmd/moonplanwatch -- compare-analysis before.capture.json after.capture.json
 ```
 
 The outer scan reports an underestimate of 100× and is marked as the deepest
 confirmed discrepancy. The join reports the gap at its own output. The marker
 identifies where to investigate. The controlled statistics change provides
 additional evidence about the cause in this example.
+
+The comparison aligns the outer scan by its relation and alias. Its observed
+intervals overlap even though its estimates differ. The inner-unique branch
+is demand-limited, so the comparison returns exit 3 and retains the supported
+outer comparison.
 
 The Nested Loop evidence pairs the immediate Outer and Inner children by their
 PostgreSQL role. Both captures record 100 inner invocations and 100 index

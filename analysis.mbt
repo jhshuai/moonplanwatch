@@ -114,6 +114,15 @@ fn number_or_null(value : Double?) -> Json {
 }
 
 ///|
+fn row_bounds_json(bounds : (Double, Double)?) -> Json {
+  match bounds {
+    Some((lower, upper)) =>
+      Json::array([Json::number(lower), Json::number(upper)])
+    None => Json::null()
+  }
+}
+
+///|
 fn observed_row_bounds(rows : RowEvidence) -> (Double, Double)? {
   match (rows.actual, rows.loops) {
     (Some(actual), Some(1.0)) if actual.to_int64().to_double() == actual =>
@@ -271,6 +280,7 @@ fn analyze_node(
       "status": Json::string(status),
       "estimated_rows_per_loop": number_or_null(rows.estimated),
       "actual_rows_per_loop": number_or_null(rows.actual),
+      "actual_rows_per_loop_bounds": row_bounds_json(bounds),
       "loops": number_or_null(rows.loops),
       "factor_lower_bound": number_or_null(factor),
       "deepest_confirmed": Json::boolean(error && !descendant_error),

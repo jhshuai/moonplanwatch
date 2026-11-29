@@ -462,6 +462,48 @@ test "buffer remainders avoid double counting and preserve exact block counts" {
 }
 
 ///|
+test "cardinality comparison aligns relation identity across paths and rejects ambiguity" {
+  let old_scan = "{\"Node Type\":\"Seq Scan\",\"Schema\":\"public\",\"Relation Name\":\"t\",\"Alias\":\"a\",\"Plan Rows\":1,\"Actual Rows\":1,\"Actual Loops\":1}"
+  let new_scan = old_scan.replace(
+    old="\"Actual Rows\":1",
+    new="\"Actual Rows\":4",
+  )
+  let wrap = fn(children : String) {
+    "{\"Node Type\":\"Append\",\"Plan Rows\":1,\"Actual Rows\":4,\"Actual Loops\":1,\"Plans\":[" +
+    children +
+    "]}"
+  }
+  let baseline = plan(old_scan)
+  let current = plan(wrap(new_scan))
+  assert_true(
+    @moonplanwatch.compare_cardinality(baseline, current)
+    is {
+      "exit_code": Number(0, ..),
+      "relations": [
+        {
+          "observed_rows_per_loop_change": String("increased"),
+          "baseline_nodes": [{ "path": String("/0/Plan"), .. }],
+          "current_nodes": [{ "path": String("/0/Plan/Plans/0"), .. }],
+          ..
+        },
+      ],
+      ..
+    },
+  )
+  assert_true(
+    @moonplanwatch.compare_cardinality(
+      baseline,
+      plan(wrap(new_scan + "," + new_scan)),
+    )
+    is {
+      "exit_code": Number(3, ..),
+      "relations": [{ "alignment": String("ambiguous"), .. }],
+      ..
+    },
+  )
+}
+
+///|
 test "rounded zero can hide output across many inner executions" {
   let capture = plan(
     "{\"Node Type\":\"Nested Loop\",\"Plan Rows\":1,\"Actual Rows\":4.00,\"Actual Loops\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Parent Relationship\":\"Outer\",\"Plan Rows\":1000,\"Actual Rows\":1000.00,\"Actual Loops\":1},{\"Node Type\":\"Result\",\"Parent Relationship\":\"Inner\",\"Plan Rows\":1,\"Actual Rows\":0.00,\"Actual Loops\":1000}]}",

@@ -45,6 +45,14 @@ count. Missing counters, auxiliary subplans and child totals exceeding the
 parent produce an explicit reason for that metric. Remainders describe the
 recorded plan tree and are independent of cardinality report completeness.
 
+`compare-analysis BASE.json CURRENT.json` aligns relation evidence by exact
+schema, name and alias. Paths may differ. It classifies two observed row
+intervals as increased, decreased or overlapping. An overlapping interval
+means the observations do not establish a direction. Missing and duplicate
+selectors and demand-limited observations make the comparison incomplete.
+Unambiguous evidence remains in the report. Exact capture context equality
+is required before alignment.
+
 ## Evidence
 
 `read_plan(raw, context)` requires one JSON array containing exactly one object

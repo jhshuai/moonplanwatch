@@ -80,6 +80,18 @@ async fn main {
     } && ratio == (if name == "before" { 100.0 } else { 1.0 }) else { fail("Unexpected nested-loop evidence: " + analysis) }
   }
   let analysis_missing = invoke(target, ["analyze", base], 3)
+  let alignment = invoke(target, ["compare-analysis", temp + "/cardinality-before.json", temp + "/cardinality-after.json"], 3)
+  guard @json.parse(alignment) is {
+    "compatible_context": True,
+    "relations": [{
+      "selector": [String("pg_temp"), String("diagnostic_events"), String("e")],
+      "observed_rows_per_loop_change": String("overlaps"),
+      "baseline_nodes": [{ "estimated_rows_per_loop": Number(1, ..), .. }],
+      "current_nodes": [{ "estimated_rows_per_loop": Number(100, ..), .. }],
+      ..
+    }, ..],
+    ..
+  } else { fail("Expected compatible observed intervals for the matched outer scan") }
   assert_true(analysis_missing.contains("missing_or_invalid_metrics"))
   let failed = invoke(target, ["compare", base, current, index_policy], 1)
   assert_true(failed.contains("SequentialScan") && failed.contains("StructureChanged"))

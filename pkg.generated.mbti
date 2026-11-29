@@ -11,6 +11,8 @@ pub fn analyze_cardinality(Capture) -> @json.Json raise InputError
 
 pub fn compare(Capture, Capture, Policy, require_same_structure? : Bool) -> Report
 
+pub fn compare_cardinality(Capture, Capture) -> @json.Json raise InputError
+
 pub fn decode_capture(String) -> Capture raise InputError
 
 pub fn decode_context(String) -> Context raise InputError
