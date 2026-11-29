@@ -410,6 +410,33 @@ test "nested loop correspondence accounts for repeated outer executions" {
 }
 
 ///|
+test "rank deepest discrepancies by row gap across observed executions" {
+  let capture = plan(
+    "{\"Node Type\":\"Append\",\"Plan Rows\":1,\"Actual Rows\":100.00,\"Actual Loops\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Plan Rows\":10,\"Actual Rows\":20.00,\"Actual Loops\":1},{\"Node Type\":\"Result\",\"Plan Rows\":1,\"Actual Rows\":3.00,\"Actual Loops\":10}]}",
+  )
+  assert_true(
+    @moonplanwatch.analyze_cardinality(capture)
+    is {
+      "priority_discrepancies": [
+        {
+          "path": String("/0/Plan/Plans/1"),
+          "row_gap_at_observed_loops_lower_bound": Number(gap, ..),
+          ..
+        },
+        {
+          "path": String("/0/Plan/Plans/0"),
+          "row_gap_at_observed_loops_lower_bound": Number(10, ..),
+          ..
+        },
+      ],
+      ..
+    } &&
+    gap > 19.0 &&
+    gap < 20.0,
+  )
+}
+
+///|
 test "rounded zero can hide output across many inner executions" {
   let capture = plan(
     "{\"Node Type\":\"Nested Loop\",\"Plan Rows\":1,\"Actual Rows\":4.00,\"Actual Loops\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Parent Relationship\":\"Outer\",\"Plan Rows\":1000,\"Actual Rows\":1000.00,\"Actual Loops\":1},{\"Node Type\":\"Result\",\"Parent Relationship\":\"Inner\",\"Plan Rows\":1,\"Actual Rows\":0.00,\"Actual Loops\":1000}]}",

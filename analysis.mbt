@@ -13,6 +13,13 @@ priv struct JoinInput {
 }
 
 ///|
+priv struct Discrepancy {
+  path : String
+  direction : String
+  row_gap : Double
+}
+
+///|
 fn bounded_rows(value : Json?, integral~ : Bool) -> Double? {
   guard value is Some(Number(n, repr~)) && n >= 0.0 && n <= 281474976710656.0 else {
     return None
@@ -48,15 +55,38 @@ fn row_evidence(fields : Map[String, Json]) -> RowEvidence {
 pub fn analyze_cardinality(capture : Capture) -> Json raise InputError {
   let findings : Array[Json] = []
   let nested_loops : Array[Json] = []
+  let candidates : Array[Discrepancy] = []
   let mut incomplete = !capture.limitations.is_empty()
   if !incomplete {
     guard strict_json(capture.source) is Array([{ "Plan": plan, .. }]) else {
       raise invalid("MissingPlan", "/0/Plan", "capture requires a plan")
     }
     let (_, partial, _) = analyze_node(
-      plan, "/0/Plan", false, findings, nested_loops,
+      plan, "/0/Plan", false, findings, nested_loops, candidates,
     )
     incomplete = partial
+  }
+  candidates.sort_by((a, b) => {
+    if a.row_gap > b.row_gap {
+      -1
+    } else if a.row_gap < b.row_gap {
+      1
+    } else {
+      a.path.compare(b.path)
+    }
+  })
+  let priorities : Array[Json] = []
+  for i, item in candidates {
+    if i >= 10 {
+      break
+    }
+    priorities.push(
+      Json::object({
+        "path": Json::string(item.path),
+        "direction": Json::string(item.direction),
+        "row_gap_at_observed_loops_lower_bound": Json::number(item.row_gap),
+      }),
+    )
   }
   Json::object({
     "schema": Json::number(1),
@@ -65,6 +95,7 @@ pub fn analyze_cardinality(capture : Capture) -> Json raise InputError {
     "query_id": Json::string(capture.context.query_id),
     "nodes": Json::array(findings),
     "nested_loops": Json::array(nested_loops),
+    "priority_discrepancies": Json::array(priorities),
     "limitations": Json::array(
       capture.limitations.map(diag => {
         Json::object({
@@ -113,6 +144,7 @@ fn analyze_node(
   demand_limited : Bool,
   findings : Array[Json],
   nested_loops : Array[Json],
+  candidates : Array[Discrepancy],
 ) -> (Bool, Bool, RowEvidence) raise InputError {
   let fields = object(plan, path)
   let kind = text(fields, "Node Type", path)
@@ -134,7 +166,7 @@ fn analyze_node(
         kind == "Limit" ||
         (may_stop_inner && !(role is Some(String("Outer"))))
       let (error, partial, child_rows) = analyze_node(
-        child, child_path, child_limit, findings, nested_loops,
+        child, child_path, child_limit, findings, nested_loops, candidates,
       )
       if kind == "Nested Loop" {
         let input = JoinInput::{
@@ -173,6 +205,13 @@ fn analyze_node(
     _ => ("missing_or_invalid_metrics", None)
   }
   let error = status == "underestimated" || status == "overestimated"
+  if error &&
+    !descendant_error &&
+    (rows.estimated, bounds, rows.loops)
+    is (Some(est), Some((lower, upper)), Some(loops)) {
+    let per_loop_gap = if est < lower { lower - est } else { est - upper }
+    candidates.push({ path, direction: status, row_gap: per_loop_gap * loops, })
+  }
   findings.push(
     Json::object({
       "path": Json::string(path),

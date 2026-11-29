@@ -33,6 +33,11 @@ invocation per emitted outer row describes the counts observed in this capture.
 For instance, an outer average of 1.50 over two loops is consistent with three
 inner invocations. The comparison uses observed rows independently of the estimate.
 
+`priority_discrepancies` contains up to ten deepest discrepancies. Ordering
+uses the minimum per-execution row gap multiplied by observed loops. This
+distinguishes repeated small misses from isolated larger ones. Ties use the
+node path. The score compares counts within each node and has no time or cost unit.
+
 ## Evidence
 
 `read_plan(raw, context)` requires one JSON array containing exactly one object
