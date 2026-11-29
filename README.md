@@ -6,6 +6,10 @@ discrepancies and trace repeated execution inside Nested Loop joins. The
 from 1 to 100 after adding dependency statistics while the observed row count
 and inner invocations stay at 100.
 
+Version 0.4.0 adds `compare-analysis` for compatible captures and reports
+per-node buffer remainders, observed filter survival, and the deepest row-count
+discrepancies ranked by the gap across observed executions.
+
 An offline PostgreSQL 18 query-plan policy library and CLI, written in MoonBit.
 
 Database application developers repeatedly review `EXPLAIN` output after index,

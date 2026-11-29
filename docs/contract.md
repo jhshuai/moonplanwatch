@@ -1,4 +1,4 @@
-# Input and policy contract — 0.3.0
+# Input and policy contract — 0.4.0
 
 ## Cardinality report
 

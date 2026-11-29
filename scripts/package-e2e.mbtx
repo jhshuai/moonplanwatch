@@ -1,0 +1,41 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/shell",
+  "moonbitlang/core/env",
+}
+----
+
+async fn main {
+  let metadata = @fs.read_text("moon.mod")
+  let declarations = metadata.split("\n").filter(line => line.has_prefix("version = ")).collect()
+  guard declarations is [line] &&
+    line.trim().split("\"").collect() is [_, version, end] &&
+    end.is_empty() && !version.is_empty() &&
+    version.iter().all(c => c is ('0'..='9' | '.')) else {
+    fail("Expected a numeric module version in moon.mod")
+  }
+
+  let root = @fs.tmpdir(prefix="moonplanwatch-package-")
+  defer @fs.rmdir(root, recursive=true)
+  let build = root + "/build"
+  let extracted = root + "/extracted"
+  @fs.mkdir(extracted)
+  @shell.Cmd("moon", ["package", "--list", "--target-dir", build],
+    stdout=Inherit, stderr=Inherit).run(timeout_ms=120000)
+  let archive = build + "/publish/jhshuai-moonplanwatch-" + version.to_owned() + ".zip"
+  if @env.get_env_var("OS") == Some("Windows_NT") {
+    @shell.Cmd("tar.exe", ["-xf", archive, "-C", extracted], stderr=Inherit).run(timeout_ms=30000)
+  } else {
+    @shell.Cmd("unzip", ["-q", archive, "-d", extracted], stderr=Inherit).run(timeout_ms=30000)
+  }
+  for file in ["LICENSE", "NOTICE", "THIRD_PARTY.md", "CHANGELOG.md", "pkg.generated.mbti"] {
+    assert_true(@fs.exists(extracted + "/" + file))
+  }
+  for script in ["scripts/e2e.mbtx", "scripts/consumer.mbtx"] {
+    @shell.Cmd("moon", ["-C", extracted, "run", script, "wasm"],
+      stdout=Inherit, stderr=Inherit).run(timeout_ms=180000)
+  }
+  println("Packaged source independently passed CLI and library workflows")
+}

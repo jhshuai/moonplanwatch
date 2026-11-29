@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-11-30
+
+- Preserve outer evidence in short-circuit joins and validate original metric literals.
+- Compare inner invocations with observed outer output and rank deepest cardinality discrepancies by row gap across observed loops.
+- Attribute recorded buffer counts to nodes and estimate observed scan-filter survival intervals.
+- Align cardinality evidence between compatible captures by schema, relation and alias.
+- Validate the source archive by running the CLI and an independent consumer from the extracted package.
+
 ## 0.3.0 — 2026-11-26
 
 - Analyze per-execution row estimates across the plan tree and locate the deepest confirmed discrepancies.

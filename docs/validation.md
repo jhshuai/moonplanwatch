@@ -1,5 +1,11 @@
 # Verification record
 
+For 0.4.0, 33 tests passed locally on each of Wasm, Wasm-GC and JavaScript.
+`moon run scripts/package-e2e.mbtx` passed on Windows. It builds a source ZIP
+in a temporary directory, extracts it, checks that license and interface files
+are present, and runs the Wasm CLI and independent consumer there. CI runs
+the same package check on Linux.
+
 For 0.3.0, 26 tests passed locally on each of Wasm, Wasm-GC and JavaScript.
 The 0.3.0 ZIP produced by `moon package --list` was unpacked into a separate
 directory. Both the Wasm CLI end-to-end workflow and independent consumer
