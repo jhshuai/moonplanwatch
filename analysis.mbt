@@ -154,6 +154,56 @@ fn buffer_counter(fields : Map[String, Json], key : String) -> UInt64? {
 }
 
 ///|
+fn scan_filter_evidence(
+  kind : String,
+  fields : Map[String, Json],
+  rows : RowEvidence,
+) -> Json {
+  if !["Seq Scan", "Index Scan", "Index Only Scan", "Bitmap Heap Scan"].contains(
+      kind,
+    ) ||
+    !fields.contains("Filter") {
+    return Json::null()
+  }
+  guard fields.get("Filter") is Some(String(_)) &&
+    rows.loops is Some(loops) &&
+    loops > 0.0 &&
+    observed_row_bounds(rows) is Some((kept_lower, kept_upper)) &&
+    bounded_rows(fields.get("Rows Removed by Filter"), integral=true)
+    is Some(removed) else {
+    return Json::object({ "status": Json::string("unavailable") })
+  }
+  // Filter removal is an integer-rounded per-loop average in PostgreSQL.
+  // This excludes index rechecks and rows rejected by a join filter.
+  let tolerance = if loops == 1.0 {
+    0.0
+  } else {
+    0.5001 + removed * 0.000000000000001
+  }
+  let removed_lower = if removed > tolerance {
+    removed - tolerance
+  } else {
+    0.0
+  }
+  let removed_upper = removed + tolerance
+  let min_denominator = removed_upper + kept_lower
+  let max_denominator = removed_lower + kept_upper
+  let fraction = if min_denominator > 0.0 && max_denominator > 0.0 {
+    Some((kept_lower / min_denominator, kept_upper / max_denominator))
+  } else {
+    None
+  }
+  Json::object({
+    "status": Json::string("observed"),
+    "rows_removed_per_loop": Json::number(removed),
+    "rows_removed_total_bounds": row_bounds_json(
+      Some((removed_lower * loops, removed_upper * loops)),
+    ),
+    "survival_fraction_bounds": row_bounds_json(fraction),
+  })
+}
+
+///|
 fn buffer_remainder(
   fields : Map[String, Json],
   children : Array[Json],
@@ -285,6 +335,7 @@ fn analyze_node(
       "factor_lower_bound": number_or_null(factor),
       "deepest_confirmed": Json::boolean(error && !descendant_error),
       "buffer_remainders": Json::object(buffers),
+      "scan_filter": scan_filter_evidence(kind, fields, rows),
     }),
   )
   (

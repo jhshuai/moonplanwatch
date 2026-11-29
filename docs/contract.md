@@ -53,6 +53,13 @@ selectors and demand-limited observations make the comparison incomplete.
 Unambiguous evidence remains in the report. Exact capture context equality
 is required before alignment.
 
+For supported scan nodes with a recorded filter, analysis presents the
+observed filter removal interval and the fraction of checked rows surviving
+that filter. It uses the separate integer-rounding allowance for rows removed
+per loop. The fraction excludes rows rejected by index rechecks or joins and
+describes the observed executions, including partial consumption. Analysis
+reports unavailable evidence when the removal counter or row metrics are absent.
+
 ## Evidence
 
 `read_plan(raw, context)` requires one JSON array containing exactly one object

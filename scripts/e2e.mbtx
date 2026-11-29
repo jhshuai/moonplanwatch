@@ -68,6 +68,15 @@ async fn main {
       ..
     } && status == expected && estimate == (if name == "before" { 1.0 } else { 100.0 }) else { fail("Unexpected correlated-data diagnosis: " + analysis) }
     guard @json.parse(analysis) is {
+      "nodes": [{ "scan_filter": {
+        "status": String("observed"),
+        "rows_removed_total_bounds": [Number(9900, ..), Number(9900, ..)],
+        "survival_fraction_bounds": [Number(0.01, ..), Number(0.01, ..)],
+        ..
+      }, .. }, ..],
+      ..
+    } else { fail("Expected filter evidence for the real outer scan") }
+    guard @json.parse(analysis) is {
       "nested_loops": [{
         "outer_path": String("/0/Plan/Plans/0"),
         "inner_path": String("/0/Plan/Plans/1"),

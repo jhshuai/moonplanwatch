@@ -504,6 +504,34 @@ test "cardinality comparison aligns relation identity across paths and rejects a
 }
 
 ///|
+test "scan filter intervals exclude index rechecks and uncertainty survives rescan" {
+  let capture = plan(
+    "{\"Node Type\":\"Index Scan\",\"Index Name\":\"idx\",\"Schema\":\"public\",\"Relation Name\":\"t\",\"Alias\":\"t\",\"Plan Rows\":1,\"Actual Rows\":1.00,\"Actual Loops\":2,\"Filter\":\"p\",\"Rows Removed by Filter\":1,\"Rows Removed by Index Recheck\":100}",
+  )
+  assert_true(
+    @moonplanwatch.analyze_cardinality(capture)
+    is {
+      "nodes": [
+        {
+          "scan_filter": {
+            "rows_removed_per_loop": Number(1, ..),
+            "rows_removed_total_bounds": [Number(low, ..), Number(high, ..)],
+            "survival_fraction_bounds": [Number(f_min, ..), Number(f_max, ..)],
+            ..
+          },
+          ..
+        },
+      ],
+      ..
+    } &&
+    low < 1.0 &&
+    high > 3.0 &&
+    f_min < 0.5 &&
+    f_max > 0.5,
+  )
+}
+
+///|
 test "rounded zero can hide output across many inner executions" {
   let capture = plan(
     "{\"Node Type\":\"Nested Loop\",\"Plan Rows\":1,\"Actual Rows\":4.00,\"Actual Loops\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Parent Relationship\":\"Outer\",\"Plan Rows\":1000,\"Actual Rows\":1000.00,\"Actual Loops\":1},{\"Node Type\":\"Result\",\"Parent Relationship\":\"Inner\",\"Plan Rows\":1,\"Actual Rows\":0.00,\"Actual Loops\":1000}]}",
