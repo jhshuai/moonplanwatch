@@ -437,6 +437,31 @@ test "rank deepest discrepancies by row gap across observed executions" {
 }
 
 ///|
+test "buffer remainders avoid double counting and preserve exact block counts" {
+  let capture = plan(
+    "{\"Node Type\":\"Sort\",\"Plan Rows\":1,\"Actual Rows\":1,\"Actual Loops\":1,\"Temp Written Blocks\":18446744073709551615,\"Shared Read Blocks\":1,\"Shared Written Blocks\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Plan Rows\":1,\"Actual Rows\":1,\"Actual Loops\":1,\"Temp Written Blocks\":1,\"Shared Read Blocks\":2}]}",
+  )
+  assert_true(
+    @moonplanwatch.analyze_cardinality(capture)
+    is {
+      "nodes": [
+        _,
+        {
+          "buffer_remainders": {
+            "temp_writes": { "blocks": String("18446744073709551614"), .. },
+            "shared_reads": String("children_exceed_parent"),
+            "shared_writes": String("missing_or_invalid_child_counter"),
+            ..
+          },
+          ..
+        },
+      ],
+      ..
+    },
+  )
+}
+
+///|
 test "rounded zero can hide output across many inner executions" {
   let capture = plan(
     "{\"Node Type\":\"Nested Loop\",\"Plan Rows\":1,\"Actual Rows\":4.00,\"Actual Loops\":1,\"Plans\":[{\"Node Type\":\"Result\",\"Parent Relationship\":\"Outer\",\"Plan Rows\":1000,\"Actual Rows\":1000.00,\"Actual Loops\":1},{\"Node Type\":\"Result\",\"Parent Relationship\":\"Inner\",\"Plan Rows\":1,\"Actual Rows\":0.00,\"Actual Loops\":1000}]}",

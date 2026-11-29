@@ -38,6 +38,13 @@ uses the minimum per-execution row gap multiplied by observed loops. This
 distinguishes repeated small misses from isolated larger ones. Ties use the
 node path. The score compares counts within each node and has no time or cost unit.
 
+Each analyzed node includes buffer remainders for recorded inclusive counters.
+MoonPlanWatch subtracts each direct child's counter exactly once, since that
+counter already includes its own descendants. A remainder is a decimal block
+count. Missing counters, auxiliary subplans and child totals exceeding the
+parent produce an explicit reason for that metric. Remainders describe the
+recorded plan tree and are independent of cardinality report completeness.
+
 ## Evidence
 
 `read_plan(raw, context)` requires one JSON array containing exactly one object

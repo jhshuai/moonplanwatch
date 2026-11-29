@@ -92,6 +92,13 @@ async fn main {
   invoke(target, ["compare", base, base, empty_policy, "--require-same-structure"], 0) |> ignore
   invoke(target, ["compare", base, temp + "/sort.json", empty_policy, "--require-same-structure"], 3) |> ignore
   let resources = invoke(target, ["check", temp + "/sort.json", "examples/policy-resources.json"], 1)
+  let sort_analysis = invoke(target, ["analyze", temp + "/sort.json"], 0)
+  guard @json.parse(sort_analysis) is {
+    "nodes": [_, { "kind": String("Sort"), "buffer_remainders": {
+      "temp_writes": { "blocks": String(blocks), .. }, ..
+    }, .. }],
+    ..
+  } && blocks != "0" else { fail("Expected temporary writes attributed to the Sort node") }
   let sort_inspected = invoke(target, ["inspect", temp + "/sort.json"], 0)
   guard @json.parse(sort_inspected) is {
     "root_buffers": { "shared_reads": String(_), "shared_writes": String(_), "temp_writes": String(writes), .. },

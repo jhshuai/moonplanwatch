@@ -138,6 +138,41 @@ fn observed_row_bounds(rows : RowEvidence) -> (Double, Double)? {
 }
 
 ///|
+fn buffer_counter(fields : Map[String, Json], key : String) -> UInt64? {
+  optional_count(fields, key, "") catch {
+    _ => None
+  }
+}
+
+///|
+fn buffer_remainder(
+  fields : Map[String, Json],
+  children : Array[Json],
+  key : String,
+) -> Json {
+  guard buffer_counter(fields, key) is Some(total) else {
+    return Json::string("missing_or_invalid_counter")
+  }
+  let mut remaining = total
+  for child in children {
+    guard child is Object(input) else {
+      return Json::string("unsupported_child")
+    }
+    if input.get("Parent Relationship") is Some(String("SubPlan" | "InitPlan")) {
+      return Json::string("auxiliary_plan")
+    }
+    guard buffer_counter(input, key) is Some(used) else {
+      return Json::string("missing_or_invalid_child_counter")
+    }
+    if used > remaining {
+      return Json::string("children_exceed_parent")
+    }
+    remaining -= used
+  }
+  Json::object({ "blocks": Json::string(remaining.to_string()) })
+}
+
+///|
 fn analyze_node(
   plan : Json,
   path : String,
@@ -149,6 +184,10 @@ fn analyze_node(
   let fields = object(plan, path)
   let kind = text(fields, "Node Type", path)
   let rows = row_evidence(fields)
+  let children = match fields.get("Plans") {
+    Some(Array(items)) => items
+    _ => []
+  }
   let may_stop_inner = fields.get("Join Type") is Some(String("Semi" | "Anti")) ||
     fields.get("Inner Unique") is Some(True)
   let mut descendant_error = false
@@ -212,6 +251,19 @@ fn analyze_node(
     let per_loop_gap = if est < lower { lower - est } else { est - upper }
     candidates.push({ path, direction: status, row_gap: per_loop_gap * loops, })
   }
+  let buffers : Map[String, Json] = Map([])
+  for
+    (name, key) in [
+      ("shared_hits", "Shared Hit Blocks"),
+      ("shared_reads", "Shared Read Blocks"),
+      ("shared_writes", "Shared Written Blocks"),
+      ("local_hits", "Local Hit Blocks"),
+      ("local_reads", "Local Read Blocks"),
+      ("temp_reads", "Temp Read Blocks"),
+      ("temp_writes", "Temp Written Blocks"),
+    ] {
+    buffers[name] = buffer_remainder(fields, children, key)
+  }
   findings.push(
     Json::object({
       "path": Json::string(path),
@@ -222,6 +274,7 @@ fn analyze_node(
       "loops": number_or_null(rows.loops),
       "factor_lower_bound": number_or_null(factor),
       "deepest_confirmed": Json::boolean(error && !descendant_error),
+      "buffer_remainders": Json::object(buffers),
     }),
   )
   (
